@@ -18,13 +18,9 @@ import {
   ExternalLink,
   Radio,
   Bot,
-  Cpu,
-  Landmark,
-  Recycle,
-  Building2
+  Cpu
 } from 'lucide-react';
 import { useApmcLiveSync } from '../hooks/useApmcLiveSync';
-import { computeLiveModalRate } from '../utils/apmcRates';
 import { YieldForecaster } from './YieldForecaster';
 import { CropCalendarReminders } from './CropCalendarReminders';
 import { CropSeasonTimeline } from './CropSeasonTimeline';
@@ -91,12 +87,8 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
 
   const apmcSync = useApmcLiveSync(15000);
 
-  // Quick net calculation sample using live APMC sync adjustment
-  const sampleBoardPrice = computeLiveModalRate(
-    selectedCrop.base,
-    1.15,
-    apmcSync.data?.adjustments?.[selectedCrop.id]
-  );
+  // Quick net calculation sample for teaser
+  const sampleBoardPrice = Math.round(selectedCrop.base * 1.15);
   const sampleGross = harvestQty * sampleBoardPrice;
   const sampleFreight = Math.round(75 * 23); // ~75km pickup
   const sampleLoading = Math.round(harvestQty * 1.5);
@@ -143,7 +135,9 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-tight font-display text-balance">
-              {t('home.heroTitle', 'Fair prices for every harvest. Zero middlemen.')}
+              {language === 'kn'
+                ? 'ಪ್ರತಿ ಬೆಳೆಗೂ ನ್ಯಾಯಯುತ ಬೆಲೆ. ದಲ್ಲಾಳಿಗಳಿಲ್ಲದೆ ನೇರ ವ್ಯಾಪಾರ.'
+                : 'Fair prices for every harvest. Zero middlemen.'}
             </h1>
 
             <p className="text-emerald-100 text-sm sm:text-base leading-relaxed max-w-2xl">
@@ -175,7 +169,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                 className="px-3.5 sm:px-4 py-3 rounded-xl bg-emerald-950/60 hover:bg-emerald-950 text-emerald-200 text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 sm:gap-2 active:scale-95"
               >
                 <CloudSun className="w-4 h-4 text-amber-300 shrink-0" />
-                <span className="truncate">{language === 'kn' ? selectedDistrict.kn : selectedDistrict.en} {t('nav.weather', 'Weather')}</span>
+                <span className="truncate">{selectedDistrict.kn} {t('nav.weather', 'Weather')}</span>
               </button>
 
               <button
@@ -206,7 +200,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
                 </span>
                 <span className="font-semibold text-emerald-200">
-                  {language === 'kn' ? 'ಅಧಿಕೃತ e-Krishi Marukatte APMC ನೇರ ಸಂಪರ್ಕ' : 'Direct Link to Official e-Krishi Marukatte APMC'}
+                  {language === 'kn' ? 'KSAMB ಮತ್ತು ಆಗ್ಮಾರ್ಕ್‌ನೆಟ್ ಅಧಿಕೃತ ನೇರ ಸಂಪರ್ಕ' : 'Direct Link to Official KSAMB & Agmarknet APMC'}
                 </span>
                 {apmcSync.lastSyncTime && (
                   <span className="text-emerald-300/80 font-mono text-[11px] hidden sm:inline">
@@ -215,9 +209,9 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={() => apmcSync.syncNow()}
+                  onClick={apmcSync.syncNow}
                   disabled={apmcSync.isSyncing}
                   className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-white/10 active:scale-95"
                   title="Force Instant APMC Sync"
@@ -225,30 +219,19 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                   <RefreshCw className={`w-3.5 h-3.5 text-amber-300 ${apmcSync.isSyncing ? 'animate-spin' : ''}`} />
                   <span>
                     {apmcSync.isSyncing
-                      ? t('mandi.syncing', 'Syncing...')
-                      : t('mandi.liveSync', 'Live Sync')}
+                      ? (language === 'kn' ? 'ಸಿಂಕ್ ಆಗುತ್ತಿದೆ...' : 'Syncing...')
+                      : (language === 'kn' ? 'ಲೈವ್ ಸಿಂಕ್' : 'Live Sync')}
                   </span>
                 </button>
 
                 <a
-                  href="https://vegetablemarketprice.com/market/mandya/today"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-amber-200 text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
-                  title="Open Mandya Today Vegetable Market Rates"
-                >
-                  <span>{t('mandi.mandyaPortal', 'Mandya Live Rates ↗')}</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-
-                <a
-                  href="https://ekrishimarukatte.karnataka.gov.in/market/Index"
+                  href="https://www.ksamb.karnataka.gov.in/DailyRates.aspx"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-bold flex items-center gap-1.5 shadow-md transition-all active:scale-95"
-                  title="Open Official Karnataka e-Krishi Marukatte APMC Portal"
+                  title="Open Official Karnataka State Agricultural Marketing Board Portal"
                 >
-                  <span>{t('mandi.officialPortal', 'Official APMC Portal ↗')}</span>
+                  <span>{language === 'kn' ? 'ಅಧಿಕೃತ ಎಪಿಎಂಸಿ ಪೋರ್ಟಲ್ ↗' : 'Official APMC Portal ↗'}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -399,118 +382,20 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
         />
       </section>
 
-      {/* Feature Grid: Cleanly Ordered Access to All Farmer Tools */}
+      {/* Feature Grid: Fast Access to all 6 tools */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <h3 className="text-lg font-bold text-slate-900 font-display mb-4">
-          {language === 'kn' ? 'ರೈತರ ಸೌಲಭ್ಯಗಳು (ಎಲ್ಲಾ ವಿಭಾಗಗಳು)' : 'Farmer Operations & Advisory'}
+          {language === 'kn' ? 'ರೈತರ ಸೌಲಭ್ಯಗಳು' : 'Farmer Operations & Advisory'}
         </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <button
-            onClick={() => {
-              setActiveTab('mandi');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
-          >
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {t('nav.mandi', 'Mandi Rates')}
-            </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">23 APMC + Mandya Live</p>
-          </button>
-
-          <button
-            onClick={() => {
-              setActiveTab('calculator');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
-          >
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
-              <Calculator className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {t('nav.calculate', 'Net Calculator')}
-            </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Freight & cess</p>
-          </button>
-
-          <button
-            onClick={() => {
-              setActiveTab('market');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
-          >
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
-              <Truck className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {t('nav.market', 'Marketplace')}
-            </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Direct sell & track</p>
-          </button>
-
-          <button
-            onClick={() => {
-              setActiveTab('schemes');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
-          >
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
-              <Landmark className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {t('nav.schemes', 'Govt Schemes')}
-            </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">12 Karnataka portals</p>
-          </button>
-
-          <button
-            onClick={() => {
-              setActiveTab('weather');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
-          >
-            <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
-              <CloudSun className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {t('nav.weather', 'Weather')}
-            </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">31 Districts live</p>
-          </button>
-
-          <button
-            onClick={() => {
-              setActiveTab('irrigation');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
-          >
-            <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
-              <Droplet className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {t('nav.irrigation', 'Smart Irrigation')}
-            </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Water budget</p>
-          </button>
-
-
-
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3">
           <button
             onClick={() => {
               setActiveTab('precision-ml');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="p-4 rounded-xl bg-emerald-950 text-white border border-emerald-700 hover:border-amber-400 hover:shadow-md transition-all text-left group cursor-pointer"
+            className="p-4 rounded-xl bg-emerald-950 text-white border border-emerald-700 hover:border-amber-400 hover:shadow-md transition-all text-left group"
           >
-            <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
+            <div className="w-10 h-10 rounded-lg bg-amber-400/20 text-amber-300 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
               <Cpu className="w-5 h-5" />
             </div>
             <h4 className="font-bold text-sm text-white group-hover:text-amber-300">
@@ -522,50 +407,81 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
           </button>
 
           <button
-            onClick={() => {
-              setActiveTab('waste-logs');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
+            onClick={() => setActiveTab('mandi')}
+            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group"
           >
-            <div className="w-10 h-10 rounded-xl bg-lime-500/10 border border-lime-500/20 text-lime-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
-              <Recycle className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <TrendingUp className="w-5 h-5" />
             </div>
             <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {t('nav.waste', 'Waste & Subsidies')}
+              {t('nav.mandi', 'Mandi Rates')}
             </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Eco points & grants</p>
+            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">23 APMC boards</p>
           </button>
 
           <button
-            onClick={() => {
-              setActiveTab('fpo');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
+            onClick={() => setActiveTab('calculator')}
+            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group"
           >
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform backdrop-blur-sm">
-              <Building2 className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <Calculator className="w-5 h-5" />
             </div>
             <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {t('nav.fpo', 'FPO Hub')}
+              {t('nav.calculate', 'Net Calculator')}
             </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Farmer collectives</p>
+            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Freight & cess</p>
           </button>
 
-
-
           <button
-            onClick={onOpenInstallModal}
-            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
+            onClick={() => setActiveTab('market')}
+            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group"
           >
-            <div className="w-10 h-10 rounded-lg bg-emerald-800 text-amber-300 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-              <Smartphone className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <Truck className="w-5 h-5" />
             </div>
             <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
-              {language === 'kn' ? 'ಮೊಬೈಲ್ ಆ್ಯಪ್' : 'Install App'}
+              {t('nav.market', 'Marketplace')}
             </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Offline PWA mode</p>
+            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">8-stage tracking</p>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('weather')}
+            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group"
+          >
+            <div className="w-10 h-10 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <CloudSun className="w-5 h-5" />
+            </div>
+            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
+              {t('nav.weather', 'Weather')}
+            </h4>
+            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">31 Districts live</p>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('irrigation')}
+            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group"
+          >
+            <div className="w-10 h-10 rounded-lg bg-cyan-100 text-cyan-800 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <Droplet className="w-5 h-5" />
+            </div>
+            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
+              {t('nav.irrigation', 'Smart Irrigation')}
+            </h4>
+            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Water budget</p>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('crop-doctor')}
+            className="p-4 rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all text-left group"
+          >
+            <div className="w-10 h-10 rounded-lg bg-rose-100 text-rose-800 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <HeartPulse className="w-5 h-5" />
+            </div>
+            <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-700">
+              {t('nav.diagnosis', 'AI Crop Doctor')}
+            </h4>
+            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">Disease scan</p>
           </button>
         </div>
       </section>

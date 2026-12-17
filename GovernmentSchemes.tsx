@@ -19,11 +19,11 @@ export const GovernmentSchemes: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   const categories = [
-    { id: 'all', label: 'All 12 Portals & Schemes (ಎಲ್ಲಾ ಯೋಜನೆಗಳು)' },
-    { id: 'income', label: 'Income & Scholarships' },
+    { id: 'all', label: 'All Schemes (ಎಲ್ಲಾ ಯೋಜನೆಗಳು)' },
+    { id: 'income', label: 'Direct Income Support' },
     { id: 'irrigation', label: 'Irrigation & Farm Ponds' },
-    { id: 'subsidy', label: 'Subsidies & Portals' },
-    { id: 'insurance', label: 'Crop & Accident Insurance' },
+    { id: 'subsidy', label: 'Millet & Seed Subsidies' },
+    { id: 'insurance', label: 'Crop Insurance (PMFBY)' },
   ];
 
   const filteredSchemes = GOVERNMENT_SCHEMES.filter((scheme) => {

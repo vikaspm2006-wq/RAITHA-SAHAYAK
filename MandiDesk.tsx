@@ -27,7 +27,6 @@ import {
   FileText
 } from 'lucide-react';
 import { useApmcLiveSync } from '../hooks/useApmcLiveSync';
-import { computeLiveModalRate } from '../utils/apmcRates';
 import { exportMarketRatesPdf } from '../utils/pdfExporter';
 import {
   ResponsiveContainer,
@@ -129,13 +128,11 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
 
   const activeMandi = MANDIS.find((m) => m.id === selectedMandiId) || MANDIS[0];
 
-  // Helper to compute live rate with direct Mandya & APMC server adjustment
+  // Helper to compute live rate with direct APMC server adjustment
   const getLiveCropRate = (crop: Crop) => {
-    return computeLiveModalRate(
-      crop.base,
-      activeMandi.priceModifier,
-      apmcSync.data?.adjustments?.[crop.id]
-    );
+    const liveDelta = apmcSync.data?.adjustments[crop.id]?.delta || 0;
+    const baseRate = crop.base * activeMandi.priceModifier;
+    return Math.max(5, Math.round(baseRate + liveDelta));
   };
 
   const filteredCrops = useMemo(() => {
@@ -270,8 +267,8 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
             type="button"
             onClick={() => {
               const pdfRows = filteredCrops.map((crop) => {
-                const liveDelta = apmcSync.data?.adjustments?.[crop.id]?.delta || 0;
-                const modalRateKg = getLiveCropRate(crop);
+                const liveDelta = apmcSync.data?.adjustments[crop.id]?.delta || 0;
+                const modalRateKg = Math.max(5, Math.round(crop.base * activeMandi.priceModifier) + liveDelta);
                 const minRateKg = Math.round(modalRateKg * 0.88);
                 const maxRateKg = Math.round(modalRateKg * 1.16);
                 return {
@@ -321,7 +318,7 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-bold text-white text-sm sm:text-base">
-                {language === 'kn' ? 'ಅಧಿಕೃತ e-Krishi Marukatte APMC ನೇರ ಸಂಪರ್ಕ' : 'Connected to Official e-Krishi Marukatte APMC Gateway'}
+                {language === 'kn' ? 'KSAMB & ಆಗ್ಮಾರ್ಕ್‌ನೆಟ್ ಎಪಿಎಂಸಿ ನೇರ ಸಂಪರ್ಕ' : 'Connected to Official KSAMB & Agmarknet APMC Gateway'}
               </span>
               <span className="text-[10px] bg-emerald-800/90 text-amber-300 font-mono px-2 py-0.5 rounded-full border border-emerald-700 uppercase font-semibold">
                 ● {apmcSync.data?.marketSession || 'LIVE TRADING'}
@@ -337,7 +334,7 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
 
         <div className="flex items-center gap-2.5 self-stretch sm:self-auto justify-end flex-wrap">
           <button
-            onClick={() => apmcSync.syncNow()}
+            onClick={apmcSync.syncNow}
             disabled={apmcSync.isSyncing}
             className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-white/10 active:scale-95"
             title="Instant Live APMC Sync"
@@ -345,30 +342,19 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
             <RefreshCw className={`w-3.5 h-3.5 text-amber-300 ${apmcSync.isSyncing ? 'animate-spin' : ''}`} />
             <span>
               {apmcSync.isSyncing
-                ? t('mandi.syncing', 'Syncing...')
-                : t('mandi.liveSync', 'Live Sync')}
+                ? (language === 'kn' ? 'ಸಿಂಕ್ ಆಗುತ್ತಿದೆ...' : 'Syncing...')
+                : (language === 'kn' ? 'ಲೈವ್ ಸಿಂಕ್' : 'Live Sync')}
             </span>
           </button>
 
           <a
-            href="https://vegetablemarketprice.com/market/mandya/today"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-amber-200 text-xs font-bold flex items-center gap-1.5 border border-emerald-600 shadow-sm transition-all cursor-pointer active:scale-95"
-            title="Open Mandya Daily Vegetable Market Rates"
-          >
-            <span>{t('mandi.mandyaPortal', 'Mandya Live Rates ↗')}</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-
-          <a
-            href="https://ekrishimarukatte.karnataka.gov.in/market/Index"
+            href="https://www.ksamb.karnataka.gov.in/DailyRates.aspx"
             target="_blank"
             rel="noopener noreferrer"
             className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-bold flex items-center gap-1.5 shadow-md transition-all cursor-pointer active:scale-95"
-            title="Open Official Karnataka e-Krishi Marukatte APMC Portal"
+            title="Open Official Karnataka State Agricultural Marketing Board Daily Rates"
           >
-            <span>{t('mandi.officialPortal', 'Official APMC Portal ↗')}</span>
+            <span>{language === 'kn' ? 'ಅಧಿಕೃತ KSAMB ಪೋರ್ಟಲ್ ↗' : 'Official APMC Portal ↗'}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
@@ -433,9 +419,9 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
                 {onSpeakText && (
                   <button
                     onClick={() => {
-                      const knText = `ನಮಸ್ಕಾರ ಅಣ್ಣಾವ್ರೇ! ${activeMandi.nameKn} ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ನಿಮ್ಮ ${activeTrendCrop.kn} ಬೆಳೆಗೆ ಇಂದಿನ ಧಾರಣೆ ಪ್ರತಿ ಕೆಜಿಗೆ ${latestPoint.modalPrice} ರೂಪಾಯಿ ಇದೆ. ಕಳೆದ ${timeframe} ದಿನಗಳಲ್ಲಿ ಸರಾಸರಿ ದರ ${avgPrice} ರೂಪಾಯಿ ಇತ್ತು.`;
-                      const enText = `At ${activeMandi.nameEn}, ${activeTrendCrop.en} modal rate today is ${latestPoint.modalPrice} rupees per kg, average ${avgPrice} rupees per kg.`;
-                      onSpeakText(language === 'kn' ? knText : enText, language);
+                      const knText = `ನಮಸ್ಕಾರ ಅಣ್ಣಾವ್ರೇ! ${activeMandi.nameKn} ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ನಿಮ್ಮ ${activeTrendCrop.kn} ಬೆಳೆಗೆ ಇಂದಿನ ಧಾರಣೆ ಪ್ರತಿ ಕೆಜಿಗೆ ${latestPoint.modalPrice} ರೂಪಾಯಿ ಇದೆ. ಕಳೆದ ${timeframe} ದಿನಗಳಲ್ಲಿ ಸರಾಸರಿ ದರ ${avgPrice} ರೂಪಾಯಿ ಇತ್ತು. ಕನಿಷ್ಠ ${minPrice} ರೂಪಾಯಿಯಿಂದ ಗರಿಷ್ಠ ${maxPrice} ರೂಪಾಯಿವರೆಗೆ ಧಾರಣೆ ದಾಖಲಾಗಿದೆ. ಮಾರುಕಟ್ಟೆಗೆ ಇವತ್ತು ಸುಮಾರು ${latestPoint.arrivalQuintals} ಕ್ವಿಂಟಾಲ್ ಆವಕ ಬಂದಿದೆ.`;
+                      const enText = `Namaskara Annavre! At ${activeMandi.nameEn}, ${activeTrendCrop.en} modal rate today is ${latestPoint.modalPrice} rupees per kg. Over the past ${timeframe} days, the average rate was ${avgPrice} rupees with market arrivals at ${latestPoint.arrivalQuintals} quintals today.`;
+                      onSpeakText(language === 'kn' ? knText : enText, language === 'kn' ? 'kn' : 'en');
                     }}
                     className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-amber-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors border border-white/10"
                     title="Listen in Kannada"
@@ -467,8 +453,8 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
               </div>
 
               {/* Crop Switcher */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-[480px] scrollbar-none">
-                {CROPS.map((crop) => (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-[340px] scrollbar-none">
+                {CROPS.slice(0, 6).map((crop) => (
                   <button
                     key={crop.id}
                     onClick={() => setSelectedTrendCropId(crop.id)}
@@ -562,7 +548,6 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
                   strokeWidth={1}
                   strokeDasharray="2 2"
                   fill="url(#spreadAreaGrad)"
-                  connectNulls={true}
                 />
 
                 {/* Primary Daily Modal Price Line */}
@@ -575,7 +560,6 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
                   strokeWidth={3}
                   dot={{ r: 3, fill: '#34d399', stroke: '#064e3b', strokeWidth: 1.5 }}
                   activeDot={{ r: 6, fill: '#fbbf24', stroke: '#ffffff', strokeWidth: 2 }}
-                  connectNulls={true}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -740,8 +724,8 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
               type="button"
               onClick={() => {
                 const pdfRows = filteredCrops.map((crop) => {
-                  const liveDelta = apmcSync.data?.adjustments?.[crop.id]?.delta || 0;
-                  const modalRateKg = getLiveCropRate(crop);
+                  const liveDelta = apmcSync.data?.adjustments[crop.id]?.delta || 0;
+                  const modalRateKg = Math.max(5, Math.round(crop.base * activeMandi.priceModifier) + liveDelta);
                   const minRateKg = Math.round(modalRateKg * 0.88);
                   const maxRateKg = Math.round(modalRateKg * 1.16);
                   return {
@@ -840,8 +824,8 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredCrops.map((crop) => {
-                  const liveDelta = apmcSync.data?.adjustments?.[crop.id]?.delta || 0;
-                  const modalRate = getLiveCropRate(crop);
+                  const liveDelta = apmcSync.data?.adjustments[crop.id]?.delta || 0;
+                  const modalRate = Math.max(5, Math.round(crop.base * activeMandi.priceModifier) + liveDelta);
                   const minRate = Math.round(modalRate * 0.88);
                   const maxRate = Math.round(modalRate * 1.16);
                   const modalQuintal = modalRate * 100;
@@ -912,7 +896,7 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
                               onClick={() => {
                                 const knText = `ಆಯ್ತು ಗೌಡ್ರೇ! ${activeMandi.nameKn} ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ${crop.kn} ಬೆಳೆಗೆ ಇಂದಿನ ಸರಾಸರಿ ದರ ಕ್ವಿಂಟಾಲ್‌ಗೆ ${modalQuintal} ರೂಪಾಯಿ, ಅಂದರೆ ಪ್ರತಿ ಕೆಜಿಗೆ ${modalRate} ರೂಪಾಯಿ ಇದೆ ಅಣ್ಣಾವ್ರೇ!`;
                                 const enText = `For ${crop.en} at ${activeMandi.nameEn}, modal auction rate is ${modalQuintal} rupees per quintal, or ${modalRate} rupees per kg.`;
-                                onSpeakText(language === 'kn' ? knText : enText, language);
+                                onSpeakText(language === 'kn' ? knText : enText, language === 'kn' ? 'kn' : 'en');
                               }}
                               className="p-1.5 bg-slate-100 hover:bg-emerald-100 text-slate-600 rounded-lg transition-colors cursor-pointer"
                               title="Listen to price"
@@ -964,8 +948,8 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
       {viewMode === 'grid' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredCrops.map((crop) => {
-            const liveDelta = apmcSync.data?.adjustments?.[crop.id]?.delta || 0;
-            const modalRate = getLiveCropRate(crop);
+            const liveDelta = apmcSync.data?.adjustments[crop.id]?.delta || 0;
+            const modalRate = Math.max(5, Math.round(crop.base * activeMandi.priceModifier) + liveDelta);
             const minRate = Math.round(modalRate * 0.88);
             const maxRate = Math.round(modalRate * 1.16);
             const modalQuintal = modalRate * 100;
@@ -1051,9 +1035,9 @@ export const MandiDesk: React.FC<MandiDeskProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          const knText = `ಆಯ್ತು ಗೌಡ್ರೇ! ${activeMandi.nameKn} ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ${crop.kn} ಬೆಳೆಗೆ ಇಂದಿನ ಸರಾಸರಿ ದರ ಕ್ವಿಂಟಾಲ್‌ಗೆ ${modalQuintal} ರೂಪಾಯಿ, ಅಂದರೆ ಪ್ರತಿ ಕೆಜಿಗೆ ${modalRate} ರೂಪಾಯಿ ಇದೆ.`;
+                          const knText = `ಆಯ್ತು ಗೌಡ್ರೇ! ${activeMandi.nameKn} ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ${crop.kn} ಬೆಳೆಗೆ ಇಂದಿನ ಸರಾಸರಿ ದರ ಕ್ವಿಂಟಾಲ್‌ಗೆ ${modalQuintal} ರೂಪಾಯಿ, ಅಂದರೆ ಪ್ರತಿ ಕೆಜಿಗೆ ${modalRate} ರೂಪಾಯಿ ಇದೆ. ಕನಿಷ್ಠ ${minRate} ರೂಪಾಯಿ ಮತ್ತು ಗರಿಷ್ಠ ${maxRate} ರೂಪಾಯಿ ದಾಖಲಾಗಿದೆ ಅಣ್ಣಾವ್ರೇ!`;
                           const enText = `For ${crop.en} at ${activeMandi.nameEn}, modal price is ${modalQuintal} rupees per quintal, or ${modalRate} rupees per kg.`;
-                          onSpeakText(language === 'kn' ? knText : enText, language);
+                          onSpeakText(language === 'kn' ? knText : enText, language === 'kn' ? 'kn' : 'en');
                         }}
                         className="p-1.5 bg-slate-100 hover:bg-emerald-100 hover:text-emerald-900 text-slate-600 rounded-lg transition-colors cursor-pointer"
                         title={language === 'kn' ? 'ದರವನ್ನು ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ' : 'Listen to this rate'}

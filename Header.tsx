@@ -1,27 +1,6 @@
 import React, { useState } from 'react';
-import { useLanguage, SUPPORTED_LANGUAGES } from '../i18n/LanguageContext';
-import {
-  Globe,
-  Menu,
-  X,
-  Bell,
-  Mic,
-  MicOff,
-  User,
-  Home,
-  Cpu,
-  Recycle,
-  TrendingUp,
-  Calculator,
-  ShoppingBag,
-  Building2,
-  CloudSun,
-  Droplet,
-  Landmark,
-  HeartPulse,
-  Bot,
-  Radio,
-} from 'lucide-react';
+import { useLanguage, SUPPORTED_LANGUAGES, SupportedLanguage } from '../i18n/LanguageContext';
+import { Phone, Globe, Menu, X, ArrowUpRight, Smartphone, Download, Bell, Mic, MicOff, User, UserCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 interface HeaderProps {
@@ -29,7 +8,7 @@ interface HeaderProps {
   setActiveTab: (tab: string) => void;
   farmerDistrict: string;
   setFarmerDistrict: (districtId: string) => void;
-  onOpenInstallModal?: () => void;
+  onOpenInstallModal: () => void;
   alertsCount?: number;
   triggeredAlertsCount?: number;
   onOpenAlertsModal: () => void;
@@ -40,6 +19,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   setActiveTab,
+  onOpenInstallModal,
   alertsCount,
   triggeredAlertsCount,
   onOpenAlertsModal,
@@ -52,87 +32,79 @@ export const Header: React.FC<HeaderProps> = ({
   const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   const navItems = [
-    { id: 'home', label: t('nav.home', 'Home'), Icon: Home },
-    { id: 'mandi', label: t('nav.mandi', 'Mandi Rates'), Icon: TrendingUp },
-    { id: 'calculator', label: t('nav.calculate', 'Net Calculator'), Icon: Calculator },
-    { id: 'market', label: t('nav.market', 'Marketplace'), Icon: ShoppingBag },
-    { id: 'schemes', label: t('nav.schemes', 'Govt Schemes'), Icon: Landmark },
-    { id: 'weather', label: t('nav.weather', 'Weather'), Icon: CloudSun },
-    { id: 'irrigation', label: t('nav.irrigation', 'Irrigation'), Icon: Droplet },
-    { id: 'precision-ml', label: t('nav.precisionMl', 'Precision ML'), Icon: Cpu },
-    { id: 'waste-logs', label: t('nav.waste', 'Waste & Subsidies'), Icon: Recycle },
-    { id: 'fpo', label: t('nav.fpo', 'FPO Hub'), Icon: Building2 },
+    { id: 'home', label: t('nav.home', 'Home') },
+    { id: 'precision-ml', label: language === 'kn' ? 'AI/ML ಲ್ಯಾಬ್' : 'Precision ML' },
+    { id: 'waste-logs', label: language === 'kn' ? 'ತ್ಯಾಜ್ಯ & ಸಹಾಯಧನ' : 'Waste & Subsidies' },
+    { id: 'mandi', label: t('nav.mandi', 'Mandi Rates') },
+    { id: 'calculator', label: t('nav.calculate', 'Net Calculator') },
+    { id: 'market', label: t('nav.market', 'Marketplace') },
+    { id: 'fpo', label: language === 'kn' ? 'ಎಫ್‌ಪಿಒ ಹಬ್' : 'FPO Hub' },
+    { id: 'weather', label: t('nav.weather', 'Weather') },
+    { id: 'irrigation', label: t('nav.irrigation', 'Irrigation') },
+    { id: 'schemes', label: t('nav.schemes', 'Govt Schemes') },
+    { id: 'crop-doctor', label: t('nav.diagnosis', 'AI Crop Doctor') },
+    { id: 'ai-advisor', label: language === 'kn' ? 'ಎಐ ಸಲಹೆಗಾರ' : 'AI Advisor' },
   ];
 
   const currentLangObj = SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-emerald-900/10 shadow-xs">
-      {/* Single-Row Top Bar: Brand + Inline Icon & Full-Name Nav + Compact Utility Controls */}
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-5">
-        <div className="flex items-center justify-between h-15 sm:h-16 gap-2 lg:gap-3">
-          {/* Left: Brand Zone */}
+      {/* Main Navigation Bar */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-15 sm:h-16 gap-2 sm:gap-4">
+          {/* Brand Zone */}
           <button
             onClick={() => {
               setActiveTab('home');
               setMobileMenuOpen(false);
             }}
-            className="flex items-center gap-1.5 sm:gap-2 text-left group focus:outline-hidden shrink-0 cursor-pointer"
+            className="flex items-center gap-2 sm:gap-2.5 text-left group focus:outline-hidden shrink-0"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-700 text-amber-300 flex items-center justify-center font-bold text-base sm:text-lg shadow-xs group-hover:bg-emerald-800 transition-colors shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-700 text-amber-300 flex items-center justify-center font-bold text-base sm:text-lg shadow-xs group-hover:bg-emerald-800 transition-colors">
               ರ
             </div>
-            <span className="text-sm sm:text-base font-bold tracking-tight text-emerald-950 group-hover:text-emerald-700 transition-colors whitespace-nowrap">
-              {t('brand.name', 'Raitha Sahayaka')}
-            </span>
+            <div className="flex flex-col">
+              <span className="text-base sm:text-lg font-bold tracking-tight text-emerald-950 group-hover:text-emerald-700 transition-colors whitespace-nowrap">
+                {language === 'kn' ? 'ರೈತ ಸಹಾಯಕ' : 'Raitha Sahayaka'}
+              </span>
+              <span className="text-[10px] sm:text-[11px] text-slate-500 font-medium whitespace-nowrap -mt-0.5 hidden xs:block">
+                {language === 'kn' ? 'ಕರ್ನಾಟಕ ಕೃಷಿ ಮಾರುಕಟ್ಟೆ' : "Karnataka's Farm Market Desk"}
+              </span>
+            </div>
           </button>
 
-          {/* Center: Clean Icon + Full-Name Feature Row right next to Raitha Sahayaka */}
-          <nav
-            aria-label="Primary Features"
-            className="hidden md:flex flex-1 min-w-0 items-center justify-start xl:justify-center gap-1 overflow-x-auto scrollbar-none py-1 px-1"
-          >
+          {/* Nav Links: Clean typography */}
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-2 text-sm font-medium">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
-              const NavIcon = item.Icon;
               return (
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  title={item.label}
-                  aria-label={item.label}
-                  className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl transition-all cursor-pointer shrink-0 ${
+                  className={`px-2.5 xl:px-3 py-1.5 rounded-md transition-all whitespace-nowrap text-xs xl:text-sm font-medium ${
                     isActive
                       ? 'bg-emerald-800 text-white shadow-xs'
                       : 'text-slate-700 hover:text-emerald-900 hover:bg-emerald-50'
                   }`}
                 >
-                  <NavIcon
-                    className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-amber-300' : 'text-emerald-700'
-                    }`}
-                  />
-                  <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">
-                    {item.label}
-                  </span>
+                  {item.label}
                 </button>
               );
             })}
           </nav>
 
-          {/* Right Action Zone: Language, Voice Mic, Alerts Bell, User First-Letter Avatar */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {/* Compact Multilingual Dropdown */}
+          {/* Right Action Zone */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Single Clean Multilingual Dropdown */}
             <div className="relative">
               <button
                 onClick={() => setLangMenuOpen(!langMenuOpen)}
-                className="flex items-center gap-1 px-2 py-1.5 text-[11px] sm:text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+                className="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
                 title="Change language"
               >
-                <Globe className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                <span className="font-semibold text-[11px] sm:text-xs max-w-[56px] sm:max-w-[72px] truncate">
-                  {currentLangObj.nativeName}
-                </span>
+                <Globe className="w-3.5 h-3.5 text-emerald-700" />
+                <span className="font-semibold text-xs">{currentLangObj.nativeName}</span>
               </button>
 
               {langMenuOpen && (
@@ -174,7 +146,7 @@ export const Header: React.FC<HeaderProps> = ({
             {onTriggerVoiceSearch && (
               <button
                 onClick={onTriggerVoiceSearch}
-                className={`w-8 h-8 rounded-lg transition-colors flex items-center justify-center cursor-pointer ${
+                className={`p-2 rounded-lg transition-colors flex items-center justify-center ${
                   isListening
                     ? 'bg-rose-500 text-white animate-pulse shadow-md ring-2 ring-rose-400'
                     : 'text-slate-700 hover:text-emerald-900 hover:bg-emerald-50'
@@ -183,9 +155,9 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-label="Voice Search"
               >
                 {isListening ? (
-                  <MicOff className="w-4 h-4" />
+                  <MicOff className="w-5 h-5" />
                 ) : (
-                  <Mic className="w-4 h-4 text-emerald-800" />
+                  <Mic className="w-5 h-5 text-emerald-800" />
                 )}
               </button>
             )}
@@ -193,11 +165,11 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Crop Price Alert Bell Button */}
             <button
               onClick={onOpenAlertsModal}
-              className="relative w-8 h-8 flex items-center justify-center text-slate-700 hover:text-emerald-900 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+              className="relative p-2 text-slate-700 hover:text-emerald-900 hover:bg-emerald-50 rounded-lg transition-colors"
               title={language === 'kn' ? 'ಬೆಳೆ ದರ ಎಚ್ಚರಿಕೆಗಳು (Price Alerts)' : 'Crop Price Alerts'}
               aria-label="Price Alerts"
             >
-              <Bell className={`w-4 h-4 ${triggeredAlertsCount && triggeredAlertsCount > 0 ? 'text-amber-500 animate-bounce' : 'text-slate-700'}`} />
+              <Bell className={`w-5 h-5 ${triggeredAlertsCount && triggeredAlertsCount > 0 ? 'text-amber-500 animate-bounce' : 'text-slate-700'}`} />
               {alertsCount !== undefined && alertsCount > 0 && (
                 <span className={`absolute -top-0.5 -right-0.5 text-[10px] font-bold font-mono px-1.5 py-0.2 rounded-full shadow-xs ${
                   triggeredAlertsCount && triggeredAlertsCount > 0
@@ -209,34 +181,56 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
 
-            {/* Farmer Profile / Sign In: First-Letter Avatar Only (No full name text) */}
+            {/* Farmer Profile / Sign In Button */}
             <button
               onClick={openLoginModal}
-              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors border shadow-2xs whitespace-nowrap ${
                 isLoggedIn && user
-                  ? 'bg-emerald-800 text-amber-300 border-emerald-900 hover:bg-emerald-700 font-bold text-xs'
-                  : 'bg-slate-100 text-emerald-800 border-slate-200 hover:bg-emerald-50'
+                  ? 'bg-emerald-50 text-emerald-950 border-emerald-300 hover:bg-emerald-100'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
-              title={
-                isLoggedIn && user
-                  ? user.name
-                  : language === 'kn'
-                  ? 'ರೈತ ಲಾಗಿನ್'
-                  : 'Farmer Sign In'
-              }
-              aria-label={isLoggedIn && user ? user.name : 'Farmer Sign In'}
+              title={isLoggedIn ? (language === 'kn' ? 'ನನ್ನ ಪ್ರೊಫೈಲ್' : 'Farmer Profile') : (language === 'kn' ? 'ರೈತ ಲಾಗಿನ್' : 'Farmer Sign In')}
             >
               {isLoggedIn && user ? (
-                <span>{user.name.trim().charAt(0).toUpperCase()}</span>
+                <>
+                  <div className="w-5 h-5 rounded-full bg-emerald-800 text-amber-300 font-bold text-[10px] flex items-center justify-center shrink-0">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                  <span className="hidden sm:inline font-bold truncate max-w-[80px]">
+                    {user.name.split(' ')[0]}
+                  </span>
+                </>
               ) : (
-                <User className="w-4 h-4" />
+                <>
+                  <User className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{language === 'kn' ? 'ಲಾಗಿನ್' : 'Sign In'}</span>
+                </>
               )}
             </button>
 
-            {/* Mobile menu button (< 768px only) */}
+            {/* Install App Button */}
+            <button
+              onClick={onOpenInstallModal}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap"
+              title="Install app on your phone"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-amber-400" />
+              <span>{language === 'kn' ? 'ಆ್ಯಪ್ ಇನ್‌ಸ್ಟಾಲ್' : 'Install App'}</span>
+            </button>
+
+            {/* Quick Action Button */}
+            <button
+              onClick={() => setActiveTab('calculator')}
+              className="hidden md:flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold text-emerald-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow-xs transition-colors whitespace-nowrap"
+            >
+              <span>{t('home.ctaCalculate', 'Work out my net')}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Mobile menu button */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden w-8 h-8 flex items-center justify-center rounded-lg text-slate-700 hover:text-slate-900 hover:bg-slate-100 shrink-0 cursor-pointer"
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
               aria-label="Toggle Menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -245,18 +239,18 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Mobile Drawer Menu (< 768px) */}
+      {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 shadow-lg">
+        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 shadow-lg">
           {/* User Profile Bar in Mobile Menu */}
           <div className="bg-emerald-50 p-3 rounded-2xl border border-emerald-200 mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-emerald-800 text-amber-300 font-bold text-sm flex items-center justify-center shadow-xs">
-                {isLoggedIn && user ? user.name.trim().charAt(0).toUpperCase() : <User className="w-4 h-4" />}
+              <div className="w-10 h-10 rounded-xl bg-emerald-800 text-amber-300 font-bold text-base flex items-center justify-center shadow-xs">
+                {isLoggedIn && user ? user.name.charAt(0).toUpperCase() : <User className="w-5 h-5" />}
               </div>
               <div>
                 <span className="text-xs font-bold text-stone-900 block">
-                  {isLoggedIn && user ? user.name : language === 'kn' ? 'ರೈತ ಖಾತೆ' : 'Farmer Account'}
+                  {isLoggedIn && user ? user.name : language === 'kn' ? 'ರೈತ ಖಾತೆ / ಲಾಗಿನ್' : 'Farmer Sign In'}
                 </span>
                 <span className="text-[11px] text-stone-500 block">
                   {isLoggedIn && user ? `+91 ${user.phone}` : language === 'kn' ? 'ಬೆಳೆ ಮಾರಾಟ ಮಾಡಲು ಲಾಗಿನ್ ಆಗಿ' : 'Sign in to sell harvest'}
@@ -274,7 +268,6 @@ export const Header: React.FC<HeaderProps> = ({
               {isLoggedIn ? (language === 'kn' ? 'ಪ್ರೊಫೈಲ್' : 'Profile') : (language === 'kn' ? 'ಲಾಗಿನ್' : 'Sign In')}
             </button>
           </div>
-
           <div className="mb-4 bg-slate-50 p-2 rounded-2xl border border-slate-200">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block px-1 mb-1.5">
               Select Language (11 Languages) / ಭಾಷೆ
@@ -302,48 +295,53 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Mobile Icon Grid for all 12 modules */}
-          <div className="grid grid-cols-3 gap-2">
-            {navItems.map((item) => {
-              const NavIcon = item.Icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-center transition-colors ${
-                    isActive
-                      ? 'bg-emerald-800 text-white border-emerald-900 shadow-xs'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
-                  }`}
-                >
-                  <NavIcon className={`w-5 h-5 shrink-0 ${isActive ? 'text-amber-300' : 'text-emerald-700'}`} />
-                  <span className="text-[11px] font-semibold leading-tight line-clamp-1">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <div className="space-y-1">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  activeTab === item.id
+                    ? 'bg-emerald-800 text-white'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
 
-          <button
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onOpenAlertsModal();
-            }}
-            className="w-full mt-3 flex items-center justify-between py-2.5 px-4 bg-emerald-50 text-emerald-950 font-bold rounded-xl text-sm border border-emerald-200"
-          >
-            <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4 text-emerald-700" />
-              <span>{language === 'kn' ? 'ಬೆಳೆ ದರ ಎಚ್ಚರಿಕೆಗಳು' : 'Crop Price Alerts'}</span>
-            </div>
-            {alertsCount !== undefined && alertsCount > 0 && (
-              <span className="bg-emerald-800 text-amber-300 text-xs px-2 py-0.5 rounded-full font-mono font-bold">
-                {alertsCount}
-              </span>
-            )}
-          </button>
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenAlertsModal();
+              }}
+              className="w-full mt-3 flex items-center justify-between py-2.5 px-4 bg-emerald-50 text-emerald-950 font-bold rounded-xl text-sm border border-emerald-200"
+            >
+              <div className="flex items-center gap-2">
+                <Bell className="w-4 h-4 text-emerald-700" />
+                <span>{language === 'kn' ? 'ಬೆಳೆ ದರ ಎಚ್ಚರಿಕೆಗಳು' : 'Crop Price Alerts'}</span>
+              </div>
+              {alertsCount !== undefined && alertsCount > 0 && (
+                <span className="bg-emerald-800 text-amber-300 text-xs px-2 py-0.5 rounded-full font-mono font-bold">
+                  {alertsCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenInstallModal();
+              }}
+              className="w-full mt-2 flex items-center justify-center gap-2 py-3 px-4 bg-amber-400 text-emerald-950 font-bold rounded-xl text-sm shadow-sm"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>{language === 'kn' ? 'ಫೋನ್‌ಗೆ ಆ್ಯಪ್ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ' : 'Install App on Phone'}</span>
+            </button>
+          </div>
         </div>
       )}
     </header>

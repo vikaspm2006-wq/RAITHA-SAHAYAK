@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
-import { VolumeX, Mic, MicOff } from 'lucide-react';
+import { Volume2, VolumeX, Mic, MicOff, Gauge } from 'lucide-react';
 
 interface VoiceSpeechBarProps {
   isSpeaking: boolean;
@@ -21,8 +21,9 @@ export const VoiceSpeechBar: React.FC<VoiceSpeechBarProps> = ({
   onStopListening,
   speechRate = 0.94,
   onSetSpeechRate,
+  activeVoiceName,
 }) => {
-  const { t } = useLanguage();
+  const { language } = useLanguage();
 
   if (!isSpeaking && !isListening) return null;
 
@@ -30,6 +31,7 @@ export const VoiceSpeechBar: React.FC<VoiceSpeechBarProps> = ({
     <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[94%] sm:w-[90%] animate-in slide-in-from-bottom-4 duration-300 no-print">
       <div className="bg-emerald-950/98 text-white backdrop-blur-xl rounded-2xl p-4 shadow-2xl border-2 border-emerald-600/80 ring-2 ring-amber-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 overflow-hidden">
+          {/* Animated Avatar / Audio Equalizer */}
           {isSpeaking ? (
             <div className="w-10 h-10 rounded-xl bg-amber-400 text-emerald-950 flex items-center justify-center shrink-0 shadow-md relative overflow-hidden">
               <div className="flex items-end justify-center gap-0.5 h-5 w-5">
@@ -50,7 +52,7 @@ export const VoiceSpeechBar: React.FC<VoiceSpeechBarProps> = ({
               {isSpeaking ? (
                 <>
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
-                  <span className="text-amber-300 font-bold">{t('voice.studioTitle', 'Studio AI Voice')}</span>
+                  <span className="text-amber-300 font-bold">{language === 'kn' ? 'ಸ್ಟುಡಿಯೋ ಎಐ ಧ್ವನಿ (Studio AI Voice)' : 'Studio AI Voice'}</span>
                   <span className="text-emerald-300 text-[9px] font-semibold bg-emerald-900/90 px-1.5 py-0.2 rounded-full border border-emerald-700">
                     HD Clarity
                   </span>
@@ -58,18 +60,24 @@ export const VoiceSpeechBar: React.FC<VoiceSpeechBarProps> = ({
               ) : (
                 <>
                   <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping inline-block" />
-                  <span>{t('voice.listening', 'Listening to your voice...')}</span>
+                  <span>{language === 'kn' ? 'ಆಲಿಸಲಾಗುತ್ತಿದೆ... (ಹೇಳಿ)' : 'Listening to your voice...'}</span>
                 </>
               )}
             </div>
 
             <p className="text-xs text-emerald-50 font-medium line-clamp-2 mt-0.5 leading-snug">
-              {isSpeaking ? speakingText : t('voice.sayHint', 'Say crop name or mandi...')}
+              {isSpeaking
+                ? speakingText
+                : language === 'kn'
+                ? 'ಬೆಳೆ ಅಥವಾ ಎಪಿಎಂಸಿ ಹೆಸರು ಹೇಳಿ (ಉದಾ: ಟೊಮೆಟೊ, ಕೋಲಾರ)...'
+                : 'Say crop name or mandi (e.g., Tomato, Kolar APMC)...'}
             </p>
           </div>
         </div>
 
+        {/* Controls: Speed selector and Stop button */}
         <div className="shrink-0 flex items-center gap-2 self-end sm:self-center border-t sm:border-t-0 border-emerald-900/60 pt-2 sm:pt-0 w-full sm:w-auto justify-between sm:justify-end">
+          {/* Speed Toggle */}
           {isSpeaking && onSetSpeechRate && (
             <div className="flex items-center gap-1 bg-emerald-900/70 p-1 rounded-xl border border-emerald-800 text-[10px] font-bold">
               {[
@@ -101,7 +109,7 @@ export const VoiceSpeechBar: React.FC<VoiceSpeechBarProps> = ({
               title="Stop speaking"
             >
               <VolumeX className="w-3.5 h-3.5 text-amber-300" />
-              <span>{t('voice.stop', 'Stop')}</span>
+              <span>{language === 'kn' ? 'ನಿಲ್ಲಿಸಿ' : 'Stop'}</span>
             </button>
           )}
 
@@ -112,7 +120,7 @@ export const VoiceSpeechBar: React.FC<VoiceSpeechBarProps> = ({
               title="Stop listening"
             >
               <MicOff className="w-3.5 h-3.5" />
-              <span>{t('voice.done', 'Done')}</span>
+              <span>{language === 'kn' ? 'ಮುಗಿದಿದೆ' : 'Done'}</span>
             </button>
           )}
         </div>

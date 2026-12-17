@@ -67,9 +67,10 @@ export const ReadOnlyTransactionView: React.FC<ReadOnlyTransactionViewProps> = (
 
   const vehicle = VEHICLES.find((v) => v.id === data.vehicleId) || {
     id: data.vehicleId,
-    name: 'Commercial Goods Carrier',
-    costPerKm: 25,
-    baseFare: 500
+    en: 'Commercial Goods Carrier',
+    kn: 'ಸಾರಿಗೆ ವಾಹನ',
+    capacityKg: 2000,
+    ratePerKm: 25
   };
 
   const formatCurrency = (amount: number) => {
@@ -272,10 +273,10 @@ export const ReadOnlyTransactionView: React.FC<ReadOnlyTransactionViewProps> = (
                   {lang === 'kn' ? 'ಸಾರಿಗೆ ವಾಹನ' : 'Vehicle Type'}
                 </span>
                 <span className="font-bold text-slate-900 text-sm block mt-1">
-                  {vehicle.name}
+                  {lang === 'kn' ? vehicle.kn : vehicle.en}
                 </span>
                 <span className="text-[10px] text-slate-500 font-mono block">
-                  ₹{vehicle.costPerKm}/km freight
+                  ₹{vehicle.ratePerKm}/km freight
                 </span>
               </div>
             </div>
@@ -329,7 +330,7 @@ export const ReadOnlyTransactionView: React.FC<ReadOnlyTransactionViewProps> = (
                     - {formatCurrency(data.freightCost)}
                   </span>
                   <span className="text-[9px] text-slate-400 block mt-0.5">
-                    {data.distanceKm} km × ₹{vehicle.costPerKm}
+                    {data.distanceKm} km × ₹{vehicle.ratePerKm}
                   </span>
                 </div>
 

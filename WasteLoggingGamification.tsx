@@ -1,17 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  WasteLogEntry,
-  WasteStats,
-  MatchedSchemeItem,
-  createWasteLogEntry,
-  computeWasteStats,
-  matchKarnatakaSchemesFromStats,
-} from '../utils/wasteGamification';
-import {
   Sprout,
+  Award,
   Trophy,
+  Flame,
+  ShieldCheck,
   CheckCircle2,
   Gift,
   PlusCircle,
@@ -21,6 +16,7 @@ import {
   Trees,
   Leaf,
   Loader2,
+  Check,
   AlertCircle
 } from 'lucide-react';
 
@@ -29,64 +25,26 @@ interface WasteLoggingGamificationProps {
   onNavigateToFPO?: () => void;
 }
 
-const WASTE_LOGS_STORAGE_KEY = 'raitha_waste_logs_v1';
-
-const DEFAULT_SEED_LOGS: WasteLogEntry[] = [
-  {
-    id: 'seed-wl-1',
-    wasteType: 'paddy_stubble',
-    disposalMethod: 'decomposer_spray',
-    quantityKg: 90,
-    carbonSavedKg: 135,
-    pointsEarned: 180,
-    notes: 'Mandya Kharif Demo Baseline',
-    farmerName: 'Karnataka Green Alliance',
-    createdAt: new Date().toISOString(),
-  },
-];
-
-function loadLocalLogs(): WasteLogEntry[] {
-  try {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(WASTE_LOGS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return DEFAULT_SEED_LOGS;
-}
-
-function saveLocalLogs(logs: WasteLogEntry[]) {
-  try {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(WASTE_LOGS_STORAGE_KEY, JSON.stringify(logs));
-    }
-  } catch {
-    // ignore
-  }
-}
-
 export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> = ({
   onSpeakText,
   onNavigateToFPO,
 }) => {
-  const { language, t } = useLanguage();
-  const { user } = useAuth();
+  const { language } = useLanguage();
+  const { isLoggedIn, user, openLoginModal } = useAuth();
 
-  const [logs, setLogs] = useState<WasteLogEntry[]>(() => loadLocalLogs());
-  const [stats, setStats] = useState<WasteStats>(() => computeWasteStats(loadLocalLogs()));
-  const [schemes, setSchemes] = useState<MatchedSchemeItem[]>(() =>
-    matchKarnatakaSchemesFromStats(computeWasteStats(loadLocalLogs()))
-  );
-  const [loading, setLoading] = useState<boolean>(false);
+  const [logs, setLogs] = useState<any[]>([]);
+  const [stats, setStats] = useState<any>({
+    totalPoints: 180,
+    totalKg: 90,
+    carbonSavedKg: 135,
+    tierName: 'Sustainable Farmer (ಸುಸ್ಥಿರ ರೈತ)',
+  });
+  const [schemes, setSchemes] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
+  // Form state for logging waste
   const [wasteType, setWasteType] = useState<string>('paddy_stubble');
   const [disposalMethod, setDisposalMethod] = useState<string>('decomposer_spray');
   const [quantityKg, setQuantityKg] = useState<number>(250);
@@ -98,7 +56,7 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
     { id: 'ragi_straw', labelEn: 'Ragi Straw (Nuni)', labelKn: 'ರಾಗಿ ಹುಲ್ಲು / ನುಣಿ' },
     { id: 'banana_pseudostem', labelEn: 'Banana Pseudostem', labelKn: 'ಬಾಳೆ ದಿಂಡು / ಕಾಂಡ' },
     { id: 'vegetable_culls', labelEn: 'Fruit & Vegetable Culls', labelKn: 'ಹಣ್ಣು ತರಕಾರಿ ತ್ಯಾಜ್ಯ' },
-    { id: 'animal_dung_compost', labelEn: 'Animal Dung & Farmyard Waste', labelKn: 'ಕೊಟ್ಟಿಗೆ ಗೊಬ್ಬರ ತ್ಯಾಜ್ಯ' },
+    { id: 'animal_dung_compost', labelEn: 'Animal Dung & Farmyard Waste', labelKn: ' ಕೊಟ್ಟಿಗೆ ಗೊಬ್ಬರ ತ್ಯಾಜ್ಯ' },
   ];
 
   const disposalMethods = [
@@ -109,105 +67,70 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
     { id: 'biogas', labelEn: 'Biogas Plant Feedstock', labelKn: 'ಬಯೋಗಾಸ್ ಘಟಕಕ್ಕೆ ಬಳಕೆ' },
   ];
 
-  const syncStatsAndSchemes = useCallback((nextLogs: WasteLogEntry[]) => {
-    const computedStats = computeWasteStats(nextLogs);
-    const computedSchemes = matchKarnatakaSchemesFromStats(computedStats);
-    setLogs(nextLogs);
-    setStats(computedStats);
-    setSchemes(computedSchemes);
-    saveLocalLogs(nextLogs);
-  }, []);
-
-  const fetchData = useCallback(async () => {
+  const fetchData = async () => {
     try {
       setLoading(true);
-      const localLogs = loadLocalLogs();
-      const [logsRes] = await Promise.all([fetch('/api/db/waste-logs')]);
-      const logsData = await logsRes.json();
+      const [logsRes, schemesRes] = await Promise.all([
+        fetch('/api/db/waste-logs'),
+        fetch('/api/db/schemes/matched'),
+      ]);
 
-      if (logsData.success && Array.isArray(logsData.logs)) {
-        const serverLogs: WasteLogEntry[] = logsData.logs;
-        const map = new Map<string, WasteLogEntry>();
-        for (const item of [...serverLogs, ...localLogs]) {
-          const key = `${item.id}:${item.wasteType}:${item.quantityKg}`;
-          if (!map.has(key)) map.set(key, item);
-        }
-        const merged = Array.from(map.values());
-        syncStatsAndSchemes(merged);
-      } else {
-        syncStatsAndSchemes(localLogs);
+      const logsData = await logsRes.json();
+      const schemesData = await schemesRes.json();
+
+      if (logsData.success) {
+        setLogs(logsData.logs || []);
+      }
+      if (schemesData.success) {
+        setStats(schemesData.stats);
+        setSchemes(schemesData.schemes || []);
       }
     } catch (err) {
-      console.warn('Using local waste logs:', err);
-      syncStatsAndSchemes(loadLocalLogs());
+      console.error('Error fetching gamification data:', err);
     } finally {
       setLoading(false);
     }
-  }, [syncStatsAndSchemes]);
+  };
 
   useEffect(() => {
     fetchData();
-  }, [fetchData]);
+  }, []);
 
   const handleLogWaste = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorBanner(null);
-
-    const qty = Number(quantityKg);
-    if (!Number.isFinite(qty) || qty < 10) {
-      setErrorBanner(
-        language === 'kn'
-          ? 'ದಯವಿಟ್ಟು ಕನಿಷ್ಠ 10 ಕೆಜಿ ಅಥವಾ ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ಪ್ರಮಾಣವನ್ನು ನಮೂದಿಸಿ.'
-          : 'Please enter a valid farm waste quantity (minimum 10 kg).'
-      );
+    if (!isLoggedIn) {
+      openLoginModal();
       return;
     }
 
     try {
       setSubmitting(true);
-      const farmerName = user?.name || user?.email || 'Farmer';
-      const optimisticEntry = createWasteLogEntry({
-        wasteType,
-        disposalMethod,
-        quantityKg: qty,
-        notes,
-        farmerName,
+      const res = await fetch('/api/db/waste-logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wasteType,
+          disposalMethod,
+          quantityKg,
+          notes,
+          farmerName: user?.name || user?.email || 'Farmer',
+        }),
       });
 
-      let savedEntry: WasteLogEntry = optimisticEntry;
-      try {
-        const res = await fetch('/api/db/waste-logs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            wasteType,
-            disposalMethod,
-            quantityKg: qty,
-            notes,
-            farmerName,
-          }),
-        });
-        const data = await res.json();
-        if (data.success && data.log) {
-          savedEntry = data.log;
-        }
-      } catch {
-        // Persist smoothly via local fallback
+      const data = await res.json();
+      if (data.success) {
+        setSuccessToast(
+          language === 'kn'
+            ? `ಅಭಿನಂದನೆಗಳು! ${quantityKg} ಕೆಜಿ ತ್ಯಾಜ್ಯ ದಾಖಲಿಸಲಾಗಿದೆ. ನಿಮಗೆ ${data.log.pointsEarned} ಅಂಕಗಳು ಸಿಕ್ಕಿವೆ!`
+            : `Success! ${quantityKg} kg farm waste logged. You earned ${data.log.pointsEarned} eco-points!`
+        );
+        setQuantityKg(250);
+        setNotes('');
+        fetchData();
+        setTimeout(() => setSuccessToast(null), 5000);
       }
-
-      const nextLogs = [savedEntry, ...logs];
-      syncStatsAndSchemes(nextLogs);
-
-      setSuccessToast(
-        language === 'kn'
-          ? `ಅಭಿನಂದನೆಗಳು! ${qty} ಕೆಜಿ ತ್ಯಾಜ್ಯ ದಾಖಲಿಸಲಾಗಿದೆ. ನಿಮಗೆ +${savedEntry.pointsEarned} ಹಸಿರು ಅಂಕಗಳು ಸಿಕ್ಕಿವೆ!`
-          : `Success! ${qty} kg farm waste logged. You earned +${savedEntry.pointsEarned} eco-points & ${savedEntry.carbonSavedKg} kg CO2e saved!`
-      );
-      setNotes('');
-      setTimeout(() => setSuccessToast(null), 6000);
     } catch (err) {
       console.error('Error logging waste:', err);
-      setErrorBanner('Could not record waste entry right now. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -221,53 +144,43 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
         <div className="relative z-10 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase tracking-wider">
             <Sprout className="w-4 h-4" />
-            <span>{t('waste.badge', 'Karnataka Green Agri Gamification & Scheme Linkage')}</span>
+            <span>{language === 'kn' ? 'ಕರ್ನಾಟಕ ಹಸಿರು ಕೃಷಿ ಗೇಮಿಫಿಕೇಷನ್' : 'Karnataka Green Agri Gamification & Scheme Linkage'}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold font-display">
-            {t('waste.title', 'Crop Waste Logging & Carbon Rewards')}
+            {language === 'kn' ? 'ಬೆಳೆ ತ್ಯಾಜ್ಯ ನಿರ್ವಹಣೆ & ಕಾರ್ಬನ್ ಕ್ರೆಡಿಟ್ಸ್' : 'Crop Waste Logging & Carbon Rewards'}
           </h1>
           <p className="text-xs sm:text-sm text-emerald-200 max-w-2xl leading-relaxed">
-            {t(
-              'waste.sub',
-              'Stop stubble burning! Convert crop residue into organic compost or microbial decomposer slurry, earn eco-points, and automatically match Karnataka government agricultural subsidies.'
-            )}
+            {language === 'kn'
+              ? 'ಹೊಲದಲ್ಲಿ ಬೆಳೆ ಅವಶೇಷಗಳನ್ನು (ಭತ್ತದ ಹುಲ್ಲು, ಕಬ್ಬಿನ ಸೋಗೆ) ಸುಡುವ ಬದಲು ವೈಜ್ಞಾನಿಕವಾಗಿ ಮರುಬಳಕೆ ಮಾಡಿ. ಅಂಕಗಳನ್ನು ಗಳಿಸಿ, ಕರ್ನಾಟಕ ಸರ್ಕಾರದ ಕೃಷಿ ಸಹಾಯಧನಗಳನ್ನು ಪಡೆದುಕೊಳ್ಳಿ!'
+              : 'Stop stubble burning! Convert crop residue into organic compost or microbial decomposer slurry, earn eco-points, and automatically match Karnataka government agricultural subsidies.'}
           </p>
 
+          {/* Voice Assistant Speech button */}
           {onSpeakText && (
             <button
-              type="button"
               onClick={() => {
-                const msg =
-                  language === 'kn'
-                    ? 'ನಮಸ್ಕಾರ ಅಣ್ಣಾವ್ರೇ! ಬೆಳೆ ಅವಶೇಷಗಳನ್ನು ಸುಡದೆ ಮಣ್ಣಿಗೆ ಮರುಬಳಕೆ ಮಾಡಿ ಪರಿಸರ ಉಳಿಸಿ. ಇಲ್ಲಿ ನಿಮ್ಮ ತ್ಯಾಜ್ಯ ದಾಖಲಿಸಿ ಸರ್ಕಾರಿ ಸಹಾಯಧನ ಮತ್ತು ಇಂಗಾಲ ಕ್ರೆಡಿಟ್ ವೋಚರ್‌ಗಳನ್ನು ಪಡೆದುಕೊಳ್ಳಿ!'
-                    : `${t('waste.title')}. ${t('waste.sub')}`;
+                const msg = language === 'kn'
+                  ? 'ನಮಸ್ಕಾರ ಅಣ್ಣಾವ್ರೇ! ಬೆಳೆ ಅವಶೇಷಗಳನ್ನು ಸುಡದೆ ಮಣ್ಣಿಗೆ ಮರುಬಳಕೆ ಮಾಡಿ ಪರಿಸರ ಉಳಿಸಿ. ಇಲ್ಲಿ ನಿಮ್ಮ ತ್ಯಾಜ್ಯ ದಾಖಲಿಸಿ ಸರ್ಕಾರಿ ಸಹಾಯಧನ ಮತ್ತು ಇಂಗಾಲ ಕ್ರೆಡಿಟ್ ವೋಚರ್‌ಗಳನ್ನು ಪಡೆದುಕೊಳ್ಳಿ!'
+                  : 'Namaskara Annavre! Log your sustainable crop residue management here to earn eco-points and unlock Karnataka government agricultural subsidies and carbon credit vouchers.';
                 onSpeakText(msg, language);
               }}
               className="mt-2 px-3.5 py-1.5 bg-white/10 hover:bg-white/20 text-amber-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border border-white/20 cursor-pointer w-fit"
             >
               <Volume2 className="w-3.5 h-3.5" />
-              <span>{t('waste.listen', 'Listen Audio Guide')}</span>
+              <span>{language === 'kn' ? 'ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ' : 'Listen Audio Guide'}</span>
             </button>
           )}
         </div>
       </div>
 
+      {/* Success Toast */}
       {successToast && (
         <div className="bg-amber-400 text-emerald-950 p-4 rounded-2xl shadow-lg border border-amber-500 font-bold text-sm flex items-center justify-between gap-3 animate-in slide-in-from-top-2">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="w-5 h-5 text-emerald-900 shrink-0" />
             <span>{successToast}</span>
           </div>
-          <button onClick={() => setSuccessToast(null)} className="text-xs underline cursor-pointer">
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {errorBanner && (
-        <div className="bg-rose-50 text-rose-900 p-4 rounded-2xl border border-rose-200 font-semibold text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{errorBanner}</span>
+          <button onClick={() => setSuccessToast(null)} className="text-xs underline cursor-pointer">Dismiss</button>
         </div>
       )}
 
@@ -275,10 +188,10 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 text-xs">
-            <span>{t('waste.totalPoints', 'Total Eco-Points')}</span>
+            <span>{language === 'kn' ? 'ಒಟ್ಟು ಹಸಿರು ಅಂಕಗಳು' : 'Total Eco-Points'}</span>
             <Trophy className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-950" data-testid="waste-total-points">
+          <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-950">
             ⭐ {stats.totalPoints.toLocaleString()}
           </div>
           <span className="text-[11px] text-emerald-700 font-semibold block">
@@ -288,10 +201,10 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 text-xs">
-            <span>{t('waste.totalRecycled', 'Total Waste Recycled')}</span>
+            <span>{language === 'kn' ? 'ಮರುಬಳಕೆ ಮಾಡಿದ ತ್ಯಾಜ್ಯ' : 'Total Waste Recycled'}</span>
             <Leaf className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-bold font-mono text-slate-900" data-testid="waste-total-kg">
+          <div className="text-2xl sm:text-3xl font-bold font-mono text-slate-900">
             {stats.totalKg.toLocaleString()} kg
           </div>
           <span className="text-[11px] text-slate-500 block">
@@ -301,10 +214,10 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 text-xs">
-            <span>{t('waste.carbonSaved', 'Carbon Prevented')}</span>
+            <span>{language === 'kn' ? 'ತಡೆದ ಕಾರ್ಬನ್ (CO2e)' : 'Carbon Prevented'}</span>
             <Trees className="w-4 h-4 text-teal-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-bold font-mono text-teal-900" data-testid="waste-carbon-saved">
+          <div className="text-2xl sm:text-3xl font-bold font-mono text-teal-900">
             {stats.carbonSavedKg.toLocaleString()} kg
           </div>
           <span className="text-[11px] text-teal-700 block">
@@ -314,7 +227,7 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 text-xs">
-            <span>{t('waste.matchedSchemes', 'Matched Schemes')}</span>
+            <span>{language === 'kn' ? 'ಅರ್ಹ ಸಹಾಯಧನಗಳು' : 'Matched Schemes'}</span>
             <Gift className="w-4 h-4 text-purple-600" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold font-mono text-purple-900">
@@ -328,11 +241,12 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
 
       {/* Main Grid: Waste Logger Form & Scheme Matcher */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Left: Log Waste Form */}
         <div className="lg:col-span-5 bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="text-lg font-bold text-slate-900 font-display flex items-center gap-2">
               <PlusCircle className="w-5 h-5 text-emerald-700" />
-              <span>{t('waste.formTitle', 'Log Farm Waste & Stubble')}</span>
+              <span>{language === 'kn' ? 'ಹೊಸ ತ್ಯಾಜ್ಯ ದಾಖಲಿಸಿ' : 'Log Farm Waste & Stubble'}</span>
             </h3>
             <span className="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-bold">
               +2 pts / kg
@@ -394,7 +308,7 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                {language === 'kn' ? 'ವಿವರಣೆ / ಜಮೀನಿನ ಮಾಹಿತಿ (ಐಚ್ಛಿಕ)' : 'Notes / Survey Number (Optional)'}
+                {language === 'kn' ? 'ವಿವರಣೆ / ಜಮೀನಿನ ಮಾಹಿತಿ (ঐচ্ছಿಕ)' : 'Notes / Survey Number (Optional)'}
               </label>
               <input
                 type="text"
@@ -413,23 +327,24 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{t('waste.submitting', 'Recording Waste...')}</span>
+                  <span>{language === 'kn' ? 'ದಾಖಲಿಸಲಾಗುತ್ತಿದೆ...' : 'Recording Waste...'}</span>
                 </>
               ) : (
                 <>
                   <Sprout className="w-4 h-4 text-amber-300" />
-                  <span>{t('waste.submitBtn', 'Log Waste & Claim Eco-Points')}</span>
+                  <span>{language === 'kn' ? 'ತ್ಯಾಜ್ಯ ದಾಖಲಿಸಿ ಅಂಕಗಳನ್ನು ಪಡೆಯಿರಿ' : 'Log Waste & Claim Eco-Points'}</span>
                 </>
               )}
             </button>
           </form>
         </div>
 
+        {/* Right: Karnataka Government Schemes & Subsidy Matcher */}
         <div className="lg:col-span-7 space-y-6">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-xl font-bold text-slate-900 font-display">
-                {t('waste.schemesTitle', 'Matched Karnataka Government Subsidies')}
+                {language === 'kn' ? 'ಕರ್ನಾಟಕ ಸರ್ಕಾರದ ಸಹಾಯಧನ ಯೋಜನೆಗಳು' : 'Matched Karnataka Government Subsidies'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 {language === 'kn'
@@ -439,11 +354,10 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
             </div>
             <button
               onClick={fetchData}
-              disabled={loading}
               className="p-2 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-600 cursor-pointer"
               title="Refresh Schemes"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className="w-4 h-4" />
             </button>
           </div>
 
@@ -514,7 +428,7 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-bold text-slate-900 font-display">
-            {t('waste.historyTitle', 'Your Waste Logging History')}
+            {language === 'kn' ? 'ನಿಮ್ಮ ಹಿಂದಿನ ತ್ಯಾಜ್ಯ ದಾಖಲೆಗಳು' : 'Your Waste Logging History'}
           </h3>
           <span className="text-xs text-slate-500 font-mono">
             {logs.length} {language === 'kn' ? 'ದಾಖಲೆಗಳು' : 'Records'}
@@ -523,9 +437,7 @@ export const WasteLoggingGamification: React.FC<WasteLoggingGamificationProps> =
 
         {logs.length === 0 ? (
           <div className="text-center py-10 text-slate-400 text-xs">
-            {language === 'kn'
-              ? 'ಯಾವುದೇ ತ್ಯಾಜ್ಯ ದಾಖಲೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ. ಮೇಲಿನ ಫಾರ್ಮ್ ಬಳಸಿ ದಾಖಲಿಸಿ.'
-              : 'No waste logs found yet. Use the form above to log your first farm residue management.'}
+            {language === 'kn' ? 'ಯಾವೇ ತ್ಯಾಜ್ಯ ದಾಖಲೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ. ಮೇಲಿನ ಫಾರ್ಮ್ ಬಳಸಿ ದಾಖಲಿಸಿ.' : 'No waste logs found yet. Use the form above to log your first farm residue management.'}
           </div>
         ) : (
           <div className="overflow-x-auto">

@@ -101,11 +101,15 @@ export const PriceAlertModal: React.FC<PriceAlertModalProps> = ({
     e.preventDefault();
     onAddAlert({
       cropId: currentCrop.id,
+      cropNameEn: currentCrop.en,
+      cropNameKn: currentCrop.kn,
+      cropGlyph: currentCrop.glyph,
       mandiId: currentMandi.id,
-      targetPrice,
+      mandiNameEn: currentMandi.nameEn,
+      mandiNameKn: currentMandi.nameKn,
+      targetPricePerKg: targetPrice,
       condition,
       isActive: true,
-      triggered: false,
     });
 
     setSaveSuccess(true);
@@ -249,10 +253,10 @@ export const PriceAlertModal: React.FC<PriceAlertModalProps> = ({
             ) : (
               <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
                 {alerts.map((alert) => {
-                  const crop = CROPS.find((c) => c.id === alert.cropId) || CROPS[0];
-                  const mandi = MANDIS.find((m) => m.id === alert.mandiId) || MANDIS[0];
-                  const currentPrice = Math.round(crop.base * mandi.priceModifier);
-                  const isTriggered = alert.triggered;
+                  const crop = CROPS.find((c) => c.id === alert.cropId);
+                  const mandi = MANDIS.find((m) => m.id === alert.mandiId);
+                  const currentPrice = crop && mandi ? Math.round(crop.base * mandi.priceModifier) : 0;
+                  const isTriggered = alert.status === 'triggered';
 
                   return (
                     <div
@@ -268,15 +272,15 @@ export const PriceAlertModal: React.FC<PriceAlertModalProps> = ({
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-3">
                           <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0 border border-slate-200 shadow-inner">
-                            {crop.glyph}
+                            {alert.cropGlyph}
                           </div>
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
                               <h4 className="font-bold text-slate-900 text-sm">
-                                {language === 'kn' ? crop.kn : crop.en}
+                                {language === 'kn' ? alert.cropNameKn : alert.cropNameEn}
                               </h4>
                               <span className="text-[11px] text-slate-500 font-medium">
-                                · {language === 'kn' ? mandi.nameKn : mandi.nameEn}
+                                · {language === 'kn' ? alert.mandiNameKn : alert.mandiNameEn}
                               </span>
                             </div>
 
@@ -289,12 +293,12 @@ export const PriceAlertModal: React.FC<PriceAlertModalProps> = ({
                                 {alert.condition === 'above' ? (
                                   <>
                                     <TrendingUp className="w-3.5 h-3.5" />
-                                    <span>Target $\ge$ ₹{alert.targetPrice}/kg</span>
+                                    <span>Target $\ge$ ₹{alert.targetPricePerKg}/kg</span>
                                   </>
                                 ) : (
                                   <>
                                     <TrendingDown className="w-3.5 h-3.5" />
-                                    <span>Floor $\le$ ₹{alert.targetPrice}/kg</span>
+                                    <span>Floor $\le$ ₹{alert.targetPricePerKg}/kg</span>
                                   </>
                                 )}
                               </span>

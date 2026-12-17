@@ -90,9 +90,6 @@ export const WeatherAdvisory: React.FC<WeatherAdvisoryProps> = ({
   const { user, updateProfile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
-  const [isLiveWeather, setIsLiveWeather] = useState(false);
-  const [weatherUpdatedAt, setWeatherUpdatedAt] = useState<string>('');
-  const [weatherRefreshTick, setWeatherRefreshTick] = useState(0);
 
   // Initialize Farm Location:
   // Priority 1: localStorage ('raitha_weather_location_v2')
@@ -176,43 +173,12 @@ export const WeatherAdvisory: React.FC<WeatherAdvisoryProps> = ({
     setFormVillageInput(farmLocation.villageName);
   }, [farmLocation]);
 
-  // Sync farmLocation when parent farmerDistrictId changes from Home/Mandi
+  // Keep parent district state synchronized so all modules use the farmer's saved home district
   useEffect(() => {
-    if (farmerDistrictId && farmerDistrictId !== farmLocation.districtId) {
-      const d = DISTRICTS.find((item) => item.id === farmerDistrictId);
-      if (d) {
-        const taluks = getTaluksForDistrict(d.id, d.en, d.kn, d.lat, d.lng);
-        const firstT = taluks[0];
-        const firstV = firstT.villages[0] || {
-          id: `${firstT.id}-v1`,
-          en: `${firstT.en} Grama`,
-          kn: `${firstT.kn} ಗ್ರಾಮ`,
-          lat: firstT.lat,
-          lng: firstT.lng,
-        };
-        const syncedLoc: FarmWeatherLocation = {
-          districtId: d.id,
-          districtEn: d.en,
-          districtKn: d.kn,
-          talukId: firstT.id,
-          talukEn: firstT.en,
-          talukKn: firstT.kn,
-          villageName: language === 'kn' ? firstV.kn : firstV.en,
-          lat: firstV.lat,
-          lng: firstV.lng,
-          isGpsDetected: false,
-        };
-        setFarmLocation(syncedLoc);
-        try {
-          if (typeof window !== 'undefined') {
-            localStorage.setItem(FARM_LOCATION_STORAGE_KEY, JSON.stringify(syncedLoc));
-          }
-        } catch {
-          // ignore
-        }
-      }
+    if (farmLocation.districtId && farmLocation.districtId !== farmerDistrictId) {
+      setFarmerDistrictId(farmLocation.districtId);
     }
-  }, [farmerDistrictId]);
+  }, [farmLocation.districtId]);
 
   // Sync available taluks for currently selected form district
   const selectedFormDist = DISTRICTS.find((d) => d.id === formDistId) || DISTRICTS[0];
@@ -395,97 +361,61 @@ export const WeatherAdvisory: React.FC<WeatherAdvisoryProps> = ({
 
   const selectedDistrict = DISTRICTS.find((d) => d.id === farmLocation.districtId) || DISTRICTS[0];
 
-  // Fetch real-time village-level live weather via server proxy with direct Open-Meteo fallback
+  // Fetch village-level microclimate from Open-Meteo with fallback
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
 
     const fetchWeather = async () => {
-      const parseAndApply = (data: any) => {
-        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        const daily = data.daily.time.slice(0, 7).map((timeStr: string, idx: number) => {
-          const dateObj = new Date(timeStr);
-          return {
-            date: timeStr,
-            dayName: idx === 0 ? 'Today' : idx === 1 ? 'Tomorrow' : days[dateObj.getDay()],
-            maxTemp: Math.round(data.daily.temperature_2m_max[idx]),
-            minTemp: Math.round(data.daily.temperature_2m_min[idx]),
-            rainProb: Math.round(data.daily.precipitation_probability_max?.[idx] || 0),
-            code: data.daily.weather_code[idx],
-          };
-        });
-
-        const rawFeelsLike =
-          typeof data.current.apparent_temperature === 'number'
-            ? data.current.apparent_temperature
-            : data.current.temperature_2m + (data.current.relative_humidity_2m > 60 ? 2 : 0);
-
-        setWeatherData({
-          currentTemp: Math.round(data.current.temperature_2m),
-          feelsLike: Math.round(rawFeelsLike),
-          humidity: Math.round(data.current.relative_humidity_2m),
-          windSpeed: Math.round(data.current.wind_speed_10m),
-          precipitationMm: Number(data.current.precipitation || 0),
-          rainProbability: daily[0]?.rainProb ?? 0,
-          weatherCode: data.current.weather_code,
-          dailyForecast: daily,
-        });
-        setIsLiveWeather(true);
-        setWeatherUpdatedAt(
-          new Date().toLocaleTimeString('en-IN', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-          })
-        );
-        setLoading(false);
-      };
-
       try {
-        const proxyRes = await fetch(
-          `/api/weather/live?lat=${farmLocation.lat}&lng=${farmLocation.lng}&_t=${Date.now()}`,
-          { cache: 'no-store' }
-        );
-        if (proxyRes.ok) {
-          const proxyData = await proxyRes.json();
-          if (isMounted && proxyData?.current && proxyData?.daily) {
-            parseAndApply(proxyData);
-            return;
-          }
-        }
-      } catch {
-        // try direct browser fetch next
-      }
-
-      try {
-        const directUrl = `https://api.open-meteo.com/v1/forecast?latitude=${farmLocation.lat}&longitude=${farmLocation.lng}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&timezone=Asia%2FKolkata`;
-        const res = await fetch(directUrl, { cache: 'no-store' });
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${farmLocation.lat}&longitude=${farmLocation.lng}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&timezone=Asia%2FKolkata`;
+        const res = await fetch(url);
         if (!res.ok) throw new Error('Network error');
         const data = await res.json();
+
         if (isMounted && data.current && data.daily) {
-          parseAndApply(data);
+          const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+          const daily = data.daily.time.slice(0, 7).map((timeStr: string, idx: number) => {
+            const dateObj = new Date(timeStr);
+            return {
+              date: timeStr,
+              dayName: idx === 0 ? 'Today' : idx === 1 ? 'Tomorrow' : days[dateObj.getDay()],
+              maxTemp: Math.round(data.daily.temperature_2m_max[idx]),
+              minTemp: Math.round(data.daily.temperature_2m_min[idx]),
+              rainProb: Math.round(data.daily.precipitation_probability_max[idx] || 0),
+              code: data.daily.weather_code[idx],
+            };
+          });
+
+          setWeatherData({
+            currentTemp: Math.round(data.current.temperature_2m),
+            feelsLike: Math.round(data.current.temperature_2m + (data.current.relative_humidity_2m > 60 ? 2 : 0)),
+            humidity: Math.round(data.current.relative_humidity_2m),
+            windSpeed: Math.round(data.current.wind_speed_10m),
+            precipitationMm: data.current.precipitation,
+            rainProbability: daily[0]?.rainProb || 20,
+            weatherCode: data.current.weather_code,
+            dailyForecast: daily,
+          });
+          setLoading(false);
           return;
         }
       } catch {
-        // Fallback to Karnataka climatological baseline with real current dates
+        // Fallback to realistic Karnataka climatological model
       }
 
       if (isMounted) {
+        // Local microclimate baseline based on village latitude
         const baseTemp = farmLocation.lat > 15 ? 32 : farmLocation.lat < 13 ? 28 : 30;
-        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        const now = new Date();
-        const daily = Array.from({ length: 7 }, (_, idx) => {
-          const d = new Date(now);
-          d.setDate(now.getDate() + idx);
-          return {
-            date: d.toISOString().slice(0, 10),
-            dayName: idx === 0 ? 'Today' : idx === 1 ? 'Tomorrow' : days[d.getDay()],
-            maxTemp: baseTemp + (idx % 3 === 1 ? 1 : 0),
-            minTemp: baseTemp - 11 + (idx % 2),
-            rainProb: idx === 3 ? 35 : 15,
-            code: idx === 3 ? 3 : 1,
-          };
-        });
+        const daily = [
+          { date: '2026-11-04', dayName: 'Today', maxTemp: baseTemp, minTemp: baseTemp - 11, rainProb: 15, code: 1 },
+          { date: '2026-11-05', dayName: 'Tomorrow', maxTemp: baseTemp + 1, minTemp: baseTemp - 10, rainProb: 20, code: 2 },
+          { date: '2026-11-06', dayName: 'Wed', maxTemp: baseTemp, minTemp: baseTemp - 12, rainProb: 35, code: 3 },
+          { date: '2026-11-07', dayName: 'Thu', maxTemp: baseTemp - 1, minTemp: baseTemp - 11, rainProb: 40, code: 61 },
+          { date: '2026-11-08', dayName: 'Fri', maxTemp: baseTemp + 1, minTemp: baseTemp - 10, rainProb: 10, code: 1 },
+          { date: '2026-11-09', dayName: 'Sat', maxTemp: baseTemp + 2, minTemp: baseTemp - 9, rainProb: 5, code: 0 },
+          { date: '2026-11-10', dayName: 'Sun', maxTemp: baseTemp + 1, minTemp: baseTemp - 10, rainProb: 10, code: 1 },
+        ];
 
         setWeatherData({
           currentTemp: baseTemp,
@@ -497,14 +427,6 @@ export const WeatherAdvisory: React.FC<WeatherAdvisoryProps> = ({
           weatherCode: 1,
           dailyForecast: daily,
         });
-        setIsLiveWeather(false);
-        setWeatherUpdatedAt(
-          new Date().toLocaleTimeString('en-IN', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-          })
-        );
         setLoading(false);
       }
     };
@@ -513,7 +435,7 @@ export const WeatherAdvisory: React.FC<WeatherAdvisoryProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [farmLocation.lat, farmLocation.lng, weatherRefreshTick]);
+  }, [farmLocation]);
 
   const getWeatherDescription = (code: number) => {
     if (code === 0) return 'Clear Skies & Sunny (ಸ್ವಚ್ಛ ಆಕಾಶ)';
@@ -597,16 +519,6 @@ export const WeatherAdvisory: React.FC<WeatherAdvisoryProps> = ({
 
           {/* Quick Action Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => setWeatherRefreshTick((n) => n + 1)}
-              disabled={loading}
-              className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-800 hover:bg-emerald-700 text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-60"
-              title="Fetch latest live weather now"
-            >
-              <RefreshCw className={`w-4 h-4 text-amber-300 ${loading ? 'animate-spin' : ''}`} />
-              <span>{loading ? (language === 'kn' ? 'ತರುತ್ತಿದೆ...' : 'Refreshing...') : (language === 'kn' ? 'ಲೈವ್ ನವೀಕರಿಸಿ' : 'Live Refresh')}</span>
-            </button>
-
             <button
               onClick={() => setIsLocationSelectorOpen(!isLocationSelectorOpen)}
               className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer border shadow-xs ${
@@ -924,21 +836,6 @@ export const WeatherAdvisory: React.FC<WeatherAdvisoryProps> = ({
                     {farmLocation.lat.toFixed(2)}°N, {farmLocation.lng.toFixed(2)}°E
                   </span>
                 </div>
-
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                    isLiveWeather
-                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
-                      : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-full ${isLiveWeather ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-                  <span>
-                    {isLiveWeather
-                      ? `LIVE${weatherUpdatedAt ? ` · ${weatherUpdatedAt}` : ''}`
-                      : 'Climatology Model'}
-                  </span>
-                </span>
 
                 {onSpeakText && (
                   <button

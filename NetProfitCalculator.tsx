@@ -28,8 +28,6 @@ import {
 } from 'lucide-react';
 import { NetProfitReportModal } from './NetProfitReportModal';
 import { exportNetRealisationPdf } from '../utils/pdfExporter';
-import { useApmcLiveSync } from '../hooks/useApmcLiveSync';
-import { computeLiveModalRate } from '../utils/apmcRates';
 
 interface NetProfitCalculatorProps {
   selectedCropId: string;
@@ -52,7 +50,6 @@ export const NetProfitCalculator: React.FC<NetProfitCalculatorProps> = ({
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('pickup');
   const [expandedMandiId, setExpandedMandiId] = useState<string | null>(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-  const apmcSync = useApmcLiveSync(15000);
 
   const selectedCrop = CROPS.find((c) => c.id === selectedCropId) || CROPS[0];
   const selectedDistrict = DISTRICTS.find((d) => d.id === farmerDistrictId) || DISTRICTS[0];
@@ -71,8 +68,7 @@ export const NetProfitCalculator: React.FC<NetProfitCalculatorProps> = ({
       mandi.lng
     );
 
-    const liveAdj = apmcSync.data?.adjustments?.[selectedCrop.id];
-    const boardRatePerKg = computeLiveModalRate(selectedCrop.base, mandi.priceModifier, liveAdj);
+    const boardRatePerKg = Math.round(selectedCrop.base * mandi.priceModifier);
     const grossRevenue = safeQty * boardRatePerKg;
     const freightCost = distanceKm * selectedVehicle.ratePerKm * tripsNeeded;
     const loadingHamali = Math.round(safeQty * 1.5); // standard ₹1.5/kg hamali
@@ -173,7 +169,7 @@ export const NetProfitCalculator: React.FC<NetProfitCalculatorProps> = ({
             >
               {CROPS.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.glyph} {language === 'kn' ? c.kn : c.en}
+                  {c.glyph} {language === 'kn' ? c.kn : c.en} (Base: ₹{c.base}/kg)
                 </option>
               ))}
             </select>
