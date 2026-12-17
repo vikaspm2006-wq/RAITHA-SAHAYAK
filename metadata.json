@@ -1,0 +1,8 @@
+{
+  "name": "Remix Raitha Sahayaka - Karnataka Farmer Assistant & Mandi Desk",
+  "description": "Comprehensive multilingual agricultural companion for Karnataka farmers: real-time APMC Mandi rates, Net Realisation Calculator, direct produce marketplace with 8-stage order tracking, 31-district weather advisories, smart irrigation, and government schemes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
